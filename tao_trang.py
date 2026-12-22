@@ -135,6 +135,13 @@ def ten_viet(path, slug, hoa=True):
     return t[:1].upper() + t[1:] if hoa else t
 
 
+def ten_ban_va(dau, slug):
+    """'2026-12-22 · robot-nhen v1.1.0' / 'robot-nhen v1.0.1 (2026-12-22)' → 'v1.1.0 — 22/12/2026'."""
+    v = re.search(r"v[\d.]+", dau)
+    d = re.search(r"(\d{4})-(\d{2})-(\d{2})", dau)
+    return (v.group(0) if v else dau.replace(slug, "").strip(" ·")) + (f" — {d[3]}/{d[2]}/{d[1]}" if d else "")
+
+
 def co(n):
     return f"{n / 1e6:.1f} MB" if n >= 1e6 else f"{n / 1e3:.0f} KB"
 
@@ -242,8 +249,8 @@ def tao_san_pham(cfg):
     cac_bh = [k for k in re.split(r"^## ", bh, flags=re.M)[1:] if cfg["slug"] in k.split("\n", 1)[0]]
     bai_hoc = ""
     if cac_bh:
-        bai_hoc = ('<section id="bai-hoc"><h2>Bài học rút ra</h2>' + "".join(
-            f'<details class="pb"><summary><b>{e(k.split(chr(10), 1)[0])}</b></summary>'
+        bai_hoc = ('<section id="bai-hoc"><h2>Bản vá</h2>' + "".join(
+            f'<details class="pb"><summary><b>Bản vá {e(ten_ban_va(k.split(chr(10), 1)[0], cfg["slug"]))}</b></summary>'
             f'<div class="md">{md(k.split(chr(10), 1)[1] if chr(10) in k else "")}</div></details>' for k in cac_bh) + "</section>")
 
     dong = commits(d, tk["nhanh"], tk["repo"], goc, "Thiết kế")

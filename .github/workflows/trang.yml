@@ -1,8 +1,9 @@
 name: Tạo trang
 on:
   push: { branches: [main] }
-  schedule: [{ cron: "0 */3 * * *" }]   # 3 giờ một lần
+  schedule: [{ cron: "*/15 * * * *" }]   # 15 phút một lần
   workflow_dispatch:
+  repository_dispatch: { types: [cap-nhat] }
 permissions: { contents: read, pages: write, id-token: write }
 concurrency: { group: pages, cancel-in-progress: true }
 jobs:

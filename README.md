@@ -8,7 +8,7 @@ gộp cả hai repo, để cả nhóm biết cái gì vừa đổi.
 python3 tao_trang.py        # → _site/index.html, _site/<slug>/index.html
 ```
 
-Trang tự cập nhật trên GitHub Pages mỗi 3 giờ và mỗi lần push: https://devmindtan.github.io/forma-trang-san-pham/
+Trang tự cập nhật trên GitHub Pages mỗi 15 phút và mỗi lần push: https://devmindtan.github.io/forma-trang-san-pham/
 
 ## Thêm sản phẩm mới
 
@@ -21,7 +21,8 @@ Trang tự cập nhật trên GitHub Pages mỗi 3 giờ và mỗi lần push: h
   Tên file gốc chỉ ghi nhỏ, màu nhạt, bên cạnh. Từ điển dùng chung: `mau/tu-dien.toml`.
 - **Trực quan:** ảnh có chú thích, mô hình 3D xoay được, nhãn màu phân biệt Thiết kế / Firmware, mục dài thì thu gọn.
 - Mọi link trỏ GitHub (không đường dẫn máy).
-- Việc còn chờ đặt ở đầu trang, ngay dưới tổng quan.
+- Việc còn chờ nằm trong tab Tổng quan.
+- Mỗi mục là một tab riêng (không xếp dọc một trang dài).
 
 ## Cấu trúc
 

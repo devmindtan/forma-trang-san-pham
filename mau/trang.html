@@ -22,6 +22,10 @@ h1 { margin:6px 0 4px; font-size:28px; }
 nav { position:sticky; top:0; background:#fffffff2; border-bottom:1px solid var(--vien); z-index:2; }
 nav a { display:inline-block; padding:10px 14px 10px 0; color:var(--dim); text-decoration:none; font-size:14px; }
 nav a:hover { color:var(--xanh); }
+nav .wrap { display:flex; gap:4px; overflow-x:auto; }
+nav a { flex:none; padding:12px 14px; border-bottom:3px solid transparent; }
+nav a.on { color:var(--txt); font-weight:700; border-bottom-color:var(--xanh); }
+main section { border-bottom:0; } main section.an { display:none; }
 section { padding:26px 0 8px; border-bottom:1px solid var(--vien); }
 h2 { font-size:20px; margin:0 0 12px; }
 a { color:var(--xanh); }
@@ -74,8 +78,8 @@ ul.files { columns:2; padding-left:18px; margin:0; font-size:14px; } ul.files sp
   </div>
   <div>$links</div>
 </div></header>
-<nav><div class="wrap">
-  <a href="#cho">Việc còn chờ</a><a href="#thay-doi">Thay đổi gần đây</a><a href="#mo-hinh">Mô hình 3D</a><a href="#thiet-ke">Tài liệu thiết kế</a><a href="#phien-ban">Phiên bản thiết kế</a><a href="#firmware">Firmware &amp; mạch</a><a href="#bai-hoc">Bài học</a>
+<nav><div class="wrap" id="tabs">
+  <a href="#tong-quan">Tổng quan</a><a href="#thay-doi">Thay đổi</a><a href="#mo-hinh">Mô hình 3D</a><a href="#thiet-ke">Tài liệu thiết kế</a><a href="#phien-ban">Phiên bản</a><a href="#firmware">Firmware &amp; mạch</a><a href="#bai-hoc">Bản vá</a>
 </div></nav>
 <main class="wrap">
   <section id="tong-quan">
@@ -98,5 +102,21 @@ ul.files { columns:2; padding-left:18px; margin:0; font-size:14px; } ul.files sp
   $bai_hoc
 </main>
 <footer class="wrap">Trang tự tạo từ GitHub, cập nhật lúc $cap_nhat (giờ Việt Nam). Mẫu trang: forma-trang-san-pham.</footer>
+<script>
+{
+  const nhom = { "tong-quan": ["tong-quan", "cho"] };
+  const tabs = [...document.querySelectorAll("#tabs a")];
+  tabs.forEach(a => { if (!document.getElementById(a.hash.slice(1))) a.remove(); });
+  const hien = () => {
+    let id = location.hash.slice(1);
+    if (!tabs.some(a => a.hash === "#" + id && a.isConnected)) id = "tong-quan";
+    const cho = nhom[id] || [id];
+    document.querySelectorAll("main > section").forEach(s => s.classList.toggle("an", !cho.includes(s.id)));
+    tabs.forEach(a => a.classList.toggle("on", a.hash === "#" + id));
+    setTimeout(() => window.scrollTo(0, 0));
+  };
+  addEventListener("hashchange", hien); hien();
+}
+</script>
 </body>
 </html>
