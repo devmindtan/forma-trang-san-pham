@@ -8,7 +8,7 @@ gộp cả hai repo, để cả nhóm biết cái gì vừa đổi.
 python3 tao_trang.py        # → _site/index.html, _site/<slug>/index.html
 ```
 
-Trang tự cập nhật trên GitHub Pages mỗi 15 phút và mỗi lần push: https://devmindtan.github.io/forma-trang-san-pham/
+Trang tự cập nhật mỗi 15 phút và mỗi lần push: https://forma-trang-san-pham.vercel.app/ (bản sao: https://devmindtan.github.io/forma-trang-san-pham/)
 
 ## Thêm sản phẩm mới
 
