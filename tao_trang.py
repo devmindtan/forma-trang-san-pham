@@ -1,0 +1,330 @@
+#!/usr/bin/env python3
+"""Tạo trang tổng hợp cho từng sản phẩm từ repo thiết kế (forma-designs) và repo firmware.
+
+  python3 tao_trang.py            → _site/index.html + _site/<slug>/index.html
+Mỗi sản phẩm: một file san-pham/<slug>.toml (mẫu: mau/san-pham-moi.toml).
+Repo nguồn được clone (chỉ lịch sử, không tải file lớn) vào .nguon/ rồi đọc bằng git.
+"""
+import datetime as dt
+import html
+import pathlib
+import re
+import string
+import subprocess
+import tomllib
+
+import markdown
+
+GOC = pathlib.Path(__file__).resolve().parent
+NGUON = GOC / ".nguon"
+RA = GOC / "_site"
+SO_NGAY = 90          # thay đổi trong bao nhiêu ngày gần nhất
+TOI_DA = 60           # tối đa bao nhiêu dòng trên dòng thời gian
+
+
+def git(repo_dir, *args):
+    return subprocess.run(["git", "-C", str(repo_dir), *args], check=True,
+                          capture_output=True, text=True).stdout
+
+
+def lay_repo(repo, nhanh):
+    """Clone/fetch repo GitHub public vào .nguon/; trả về thư mục."""
+    d = NGUON / repo.replace("/", "__")
+    if not d.exists():
+        NGUON.mkdir(exist_ok=True)
+        subprocess.run(["git", "clone", "-q", "--filter=blob:none", "--no-checkout",
+                        f"https://github.com/{repo}.git", str(d)], check=True)
+    git(d, "fetch", "-q", "origin", nhanh)
+    return d
+
+
+def doc(d, nhanh, path):
+    try:
+        return git(d, "show", f"origin/{nhanh}:{path}")
+    except subprocess.CalledProcessError:
+        return ""
+
+
+def ls(d, nhanh, path):
+    try:
+        return [l for l in git(d, "ls-tree", "--name-only", f"origin/{nhanh}", path + "/").splitlines()]
+    except subprocess.CalledProcessError:
+        return []
+
+
+def commits(d, nhanh, repo, path=None, loai=""):
+    since = (dt.date.today() - dt.timedelta(days=SO_NGAY)).isoformat()
+    args = ["log", f"origin/{nhanh}", f"--since={since}", "--date=iso-strict", "--format=%H%x1f%ad%x1f%s"]
+    if path:
+        args += ["--", path]
+    out = []
+    for line in git(d, *args).splitlines():
+        h, ngay, msg = line.split("\x1f")
+        out.append(dict(hash=h, ngay=dt.datetime.fromisoformat(ngay), msg=msg, loai=loai,
+                        url=f"https://github.com/{repo}/commit/{h}"))
+    return out
+
+
+def md(text, repo=None, nhanh=None, thu_muc=None):
+    """Markdown → HTML. Có repo: đổi link tương đối thành link GitHub (ảnh → raw, file khác → blob/tree)."""
+    if repo:
+        def doi(m):
+            anh, chu, dich = m.group(1), m.group(2), m.group(3)
+            if re.match(r"(https?:|#|mailto:)", dich):
+                return m.group(0)
+            path = str(pathlib.PurePosixPath(thu_muc, dich))
+            while "/../" in path:
+                path = re.sub(r"[^/]+/\.\./", "", path, count=1)
+            url = raw(repo, nhanh, path) if anh else gh(repo, nhanh, path, "blob" if "." in path.split("/")[-1] else "tree")
+            return f"{anh}[{chu}]({url})"
+        text = re.sub(r"(!?)\[([^\]]*)\]\(([^)\s]+)\)", doi, text)
+    return markdown.markdown(text, extensions=["tables", "fenced_code", "sane_lists"])
+
+
+def ls_r(d, nhanh, path):
+    """Mọi file dưới path: [(đường dẫn, byte)]."""
+    try:
+        out = git(d, "ls-tree", "-r", "-l", f"origin/{nhanh}", path + "/")
+    except subprocess.CalledProcessError:
+        return []
+    res = []
+    for line in out.splitlines():
+        meta, p = line.split("\t", 1)
+        res.append((p, int(meta.split()[3])))
+    return res
+
+
+TU_DIEN = tomllib.loads((GOC / "mau/tu-dien.toml").read_text())["cum"]
+CHUA_DICH = set()
+
+
+def viet_hoa_html(h, slug):
+    """Trong HTML tài liệu: đổi mã bộ phận (vd ga_hong_trai, `ma_dui`) sang tiếng Việt; ô bảng bắt đầu bằng mã
+    một từ (vd than) cũng đổi. Không đụng đường dẫn/tên file (có / hoặc .)."""
+    def doi(m):
+        return ten_viet(m.group(1) + ".x", slug, hoa=False)
+    h = re.sub(r"(?<![\w/.\-])([a-z][a-z0-9]*(?:_[a-z0-9]+)+)(?![\w/.\-])", doi, h)
+    h = re.sub(r"<code>([^<]*[^\w<]?)</code>", lambda m: m.group(1) if re.fullmatch(r"[\wÀ-ỹ ]+", m.group(1)) else m.group(0), h)
+
+    def o(m):
+        k = m.group(2)
+        return m.group(1) + (TU_DIEN[k][:1].upper() + TU_DIEN[k][1:] if k in TU_DIEN else k) + m.group(3)
+    return re.sub(r"(<td>)([a-z]+)((?:\s|\(|</td>))", o, h)
+
+
+def ten_viet(path, slug, hoa=True):
+    """Tên file → tên tiếng Việt có dấu (quy tắc trang: không hiện kiểu cang_chan_*)."""
+    ten = path.split("/")[-1]
+    stem, _, duoi = ten.rpartition(".")
+    if duoi == "forma":
+        return "Mã nguồn mô hình (Forma)"
+    sp = slug.replace("-", "_")
+    if stem == sp:
+        return "Mô hình " + TU_DIEN.get(sp, sp)
+    stem = re.sub(rf"^{sp}_", "", stem)
+    stem = re.sub(r"^\d+_", "", stem)
+    tok, ra, i = stem.split("_"), [], 0
+    while i < len(tok):
+        for j in range(len(tok), i, -1):
+            k = "_".join(tok[i:j])
+            if k in TU_DIEN:
+                ra.append(TU_DIEN[k]); i = j; break
+        else:
+            CHUA_DICH.add(tok[i]); ra.append(tok[i]); i += 1
+    t = " ".join(ra)
+    return t[:1].upper() + t[1:] if hoa else t
+
+
+def co(n):
+    return f"{n / 1e6:.1f} MB" if n >= 1e6 else f"{n / 1e3:.0f} KB"
+
+
+def gh(repo, nhanh, path, kieu="tree"):
+    return f"https://github.com/{repo}/{kieu}/{nhanh}/{path}"
+
+
+def raw(repo, nhanh, path):
+    return f"https://raw.githubusercontent.com/{repo}/{nhanh}/{path}"
+
+
+def muc(text, ten):
+    """Lấy nội dung một mục '## ten' trong markdown."""
+    m = re.search(rf"^##+\s*{re.escape(ten)}\s*$(.*?)(?=^##\s|\Z)", text, re.M | re.S)
+    return m.group(1).strip() if m else ""
+
+
+def e(s):
+    return html.escape(str(s))
+
+
+def tao_san_pham(cfg):
+    tk = cfg["thiet_ke"]
+    d = lay_repo(tk["repo"], tk["nhanh"])
+    goc = tk["thu_muc"]
+    readme = doc(d, tk["nhanh"], f"{goc}/README.md")
+    changelog = doc(d, tk["nhanh"], f"{goc}/CHANGELOG.md")
+
+    # --- tóm tắt từ README thiết kế ---
+    m = re.search(r"Phiên bản hiện hành:\*\*\s*(v[\d.]+)\s*\(([^)]*)\)\s*(.*)", readme)
+    phien_ban, ngay_pb, ghi_chu_pb = (m.group(1), m.group(2), m.group(3).strip(" —-")) if m else ("—", "", "")
+    ghi_chu_pb = re.sub(r"`[^`]*`,?\s*", "", ghi_chu_pb).strip(" ,—-")
+    doan = [p.strip() for p in re.split(r"\n\s*\n", readme) if p.strip()]
+    mo_ta = next((p for p in doan if not p.startswith(("#", "-", "|", "```"))), "")
+    tieu_de = re.sub(r"^#\s*", "", readme.splitlines()[0]) if readme else cfg["ten"]
+
+    # --- các bản phát hành ---
+    rel = f"{goc}/releases"
+    ban = sorted([p.split("/")[-1] for p in ls(d, tk["nhanh"], rel)],
+                 key=lambda v: [int(x) for x in re.findall(r"\d+", v)], reverse=True)
+    anh = []
+    if ban:
+        anh = [p for p in ls(d, tk["nhanh"], f"{rel}/{ban[0]}/images") if p.endswith((".png", ".jpg"))]
+
+    # CHANGELOG: tách theo '## '
+    cac_muc = re.split(r"^## ", changelog, flags=re.M)[1:]
+    pb_html = []
+    for i, khoi in enumerate(cac_muc):
+        dau, _, than = khoi.partition("\n")
+        mv = re.match(r"(v[\d.]+)", dau.strip())
+        links = ""
+        if mv and mv.group(1) in ban:
+            v = mv.group(1)
+            links = (f'<div class="links"><a href="{gh(tk["repo"], tk["nhanh"], f"{rel}/{v}/print")}">File in (STL/3MF)</a>'
+                     f'<a href="{gh(tk["repo"], tk["nhanh"], f"{rel}/{v}/cad")}">CAD (STEP/GLB)</a>'
+                     f'<a href="{gh(tk["repo"], tk["nhanh"], f"{rel}/{v}/images")}">Ảnh</a>'
+                     f'<a href="{gh(tk["repo"], tk["nhanh"], f"{rel}/{v}/README.md", "blob")}">README bản này</a></div>')
+        moi = ' <span class="badge moi">hiện hành</span>' if mv and mv.group(1) == phien_ban else ""
+        chi_tiet = ""
+        if mv and mv.group(1) in ban:
+            v = mv.group(1)
+            files = ls_r(d, tk["nhanh"], f"{rel}/{v}")
+            imgs = [p for p, _ in files if "/images/" in p and p.endswith((".png", ".jpg"))]
+            chi_tiet += '<h4>Ảnh</h4><div class="anh">' + "".join(
+                f'<a href="{raw(tk["repo"], tk["nhanh"], p)}"><img loading="lazy" src="{raw(tk["repo"], tk["nhanh"], p)}" '
+                f'alt=""><span>{e(ten_viet(p, cfg["slug"]))}</span></a>' for p in imgs) + "</div>"
+            rr = doc(d, tk["nhanh"], f"{rel}/{v}/README.md")
+            if rr:
+                chi_tiet += (f'<details class="con"><summary>README bản {v}: linh kiện, lắp ráp, thông số</summary>'
+                             f'<div class="md">{viet_hoa_html(md(rr, tk["repo"], tk["nhanh"], f"{rel}/{v}"), cfg["slug"])}</div></details>')
+            nhom = {}
+            for p, n in files:
+                if p.endswith("README.md") or "/images/" in p:
+                    continue
+                nhom.setdefault(p.split(f"{rel}/{v}/", 1)[1].rsplit("/", 1)[0], []).append((p, n))
+            ten_nhom = {"print/stl": "File in STL", "print/3mf": "File in 3MF", "cad": "CAD (STEP, GLB)", "source": "Mã nguồn thiết kế"}
+            chi_tiet += f'<details class="con"><summary>Tất cả file ({sum(len(x) for x in nhom.values())})</summary>'
+            for k in sorted(nhom):
+                chi_tiet += f'<h4>{e(ten_nhom.get(k, k))}</h4><ul class="files">' + "".join(
+                    f'<li><a href="{raw(tk["repo"], tk["nhanh"], p)}" download>{e(ten_viet(p, cfg["slug"]))}</a> '
+                    f'<span>{co(n)} · {e(p.split("/")[-1])}</span></li>'
+                    for p, n in nhom[k]) + "</ul>"
+            chi_tiet += "</details>"
+        pb_html.append(f'<details class="pb"{" open" if i == 0 else ""}><summary><b>{e(dau.strip())}</b>{moi}</summary>'
+                       f'{links}<div class="md">{viet_hoa_html(md(than, tk["repo"], tk["nhanh"], goc), cfg["slug"])}</div>{chi_tiet}</details>')
+
+    # mô hình 3D lắp ráp của bản mới nhất
+    glb = ""
+    if ban:
+        g = [p for p, _ in ls_r(d, tk["nhanh"], f"{rel}/{ban[0]}/cad") if p.endswith(".glb")]
+        if g:
+            glb = (f'<section id="mo-hinh"><h2>Mô hình 3D — {ban[0]}</h2><p class="nho">Kéo để xoay, cuộn để phóng to. '
+                   f'<a href="{raw(tk["repo"], tk["nhanh"], g[0])}" download>Tải GLB</a></p>'
+                   f'<model-viewer src="{raw(tk["repo"], tk["nhanh"], g[0])}" camera-controls auto-rotate shadow-intensity="1" '
+                   f'exposure="1.1" alt="Mô hình 3D {e(cfg["ten"])}"></model-viewer></section>')
+
+    # README thiết kế đầy đủ (bỏ dòng tiêu đề)
+    thiet_ke = (f'<section id="thiet-ke"><h2>Tài liệu thiết kế</h2><p class="nho">Nguồn: '
+                f'<a href="{gh(tk["repo"], tk["nhanh"], f"{goc}/README.md", "blob")}">{e(goc)}/README.md</a></p>'
+                f'<div class="md">{viet_hoa_html(md(readme.split(chr(10), 1)[1] if readme else "", tk["repo"], tk["nhanh"], goc), cfg["slug"])}</div></section>')
+
+    # bài học rút ra (knowledge/lessons-learned.md, các mục có tên sản phẩm)
+    bh = doc(d, tk["nhanh"], "knowledge/lessons-learned.md")
+    cac_bh = [k for k in re.split(r"^## ", bh, flags=re.M)[1:] if cfg["slug"] in k.split("\n", 1)[0]]
+    bai_hoc = ""
+    if cac_bh:
+        bai_hoc = ('<section id="bai-hoc"><h2>Bài học rút ra</h2>' + "".join(
+            f'<details class="pb"><summary><b>{e(k.split(chr(10), 1)[0])}</b></summary>'
+            f'<div class="md">{md(k.split(chr(10), 1)[1] if chr(10) in k else "")}</div></details>' for k in cac_bh) + "</section>")
+
+    dong = commits(d, tk["nhanh"], tk["repo"], goc, "Thiết kế")
+    links_dau = [("Thiết kế 3D", gh(tk["repo"], tk["nhanh"], goc))]
+    if ban:
+        links_dau.append((f"File in {ban[0]}", gh(tk["repo"], tk["nhanh"], f"{rel}/{ban[0]}/print")))
+
+    # --- firmware ---
+    fw_html, viec_cho = "", ""
+    fw = cfg.get("firmware")
+    if fw:
+        fd = lay_repo(fw["repo"], fw["nhanh"])
+        dong += commits(fd, fw["nhanh"], fw["repo"], None, "Firmware")
+        fw_readme = doc(fd, fw["nhanh"], "README.md")
+        trang_thai = "".join(
+            f'<li class="{"xong" if x.lower() == "x" else "chua"}">{"✓" if x.lower() == "x" else "○"} {e(t)}</li>'
+            for x, t in re.findall(r"^- \[( |x|X)\] (.+)$", fw_readme, re.M))
+        tl = "".join(f'<a class="the" href="{gh(fw["repo"], fw["nhanh"], t["file"], "blob")}">{e(t["ten"])}</a>'
+                     for t in fw.get("tai_lieu", []))
+        sd = "".join(f'<a href="{gh(fw["repo"], fw["nhanh"], p, "blob")}"><img loading="lazy" src="{raw(fw["repo"], fw["nhanh"], p)}" '
+                     f'alt="{e(p)}"></a>' for p in fw.get("so_do", []))
+        fw_html = (f'<section id="firmware"><h2>Firmware &amp; mạch</h2>'
+                   f'<p><a href="https://github.com/{fw["repo"]}">github.com/{e(fw["repo"])}</a></p>'
+                   f'<ul class="tt">{trang_thai}</ul><div class="the-hang">{tl}</div><div class="so-do">{sd}</div></section>')
+        links_dau.append(("Firmware", f"https://github.com/{fw['repo']}"))
+        if fw.get("viec_cho"):
+            vc = fw["viec_cho"]
+            nd = muc(doc(fd, fw["nhanh"], vc["file"]), vc["muc"])
+            if nd:
+                viec_cho = (f'<section id="cho"><h2>Việc còn chờ</h2><div class="md">{md(nd)}</div>'
+                            f'<p class="nho">Nguồn: <a href="{gh(fw["repo"], fw["nhanh"], vc["file"], "blob")}">{e(vc["file"])}</a></p></section>')
+
+    # --- dòng thời gian gộp ---
+    dong.sort(key=lambda c: c["ngay"], reverse=True)
+    tl_html, ngay_truoc = [], None
+    for i, c in enumerate(dong[:TOI_DA]):
+        if i == 15:
+            tl_html.append('</ul><details class="them"><summary>Xem thêm các thay đổi cũ hơn</summary><ul class="tl">')
+            ngay_truoc = None
+        ngay = c["ngay"].astimezone(dt.timezone(dt.timedelta(hours=7))).date()
+        if ngay != ngay_truoc:
+            tl_html.append(f'<li class="ngay">{ngay.strftime("%d/%m/%Y")}</li>')
+            ngay_truoc = ngay
+        cls = "tk" if c["loai"] == "Thiết kế" else "fw"
+        tl_html.append(f'<li><span class="badge {cls}">{c["loai"]}</span> '
+                       f'<a href="{c["url"]}">{e(re.sub(rf"^{re.escape(cfg['slug'])}:" + r"\s*", "", c["msg"]))}</a> <code>{c["hash"][:7]}</code></li>')
+
+    anh_html = "".join(f'<a href="{raw(tk["repo"], tk["nhanh"], p)}"><img loading="lazy" src="{raw(tk["repo"], tk["nhanh"], p)}" alt=""><span>{e(ten_viet(p, cfg["slug"]))}</span></a>'
+                       for p in anh[:6])
+    return dict(
+        ten=e(cfg["ten"]), tieu_de=e(tieu_de), mo_ta=md(mo_ta), phien_ban=e(phien_ban), ngay_pb=e(ngay_pb),
+        ghi_chu_pb=e(ghi_chu_pb), so_ban=len(ban),
+        links="".join(f'<a class="nut" href="{u}">{e(t)}</a>' for t, u in links_dau),
+        anh=anh_html, viec_cho=viec_cho, dong_thoi_gian="".join(tl_html) + ("</ul></details><ul>" if len(dong) > 15 else "") or "<li>Chưa có thay đổi.</li>",
+        so_ngay=SO_NGAY, phien_ban_html="".join(pb_html), firmware=fw_html,
+        mo_hinh=glb, thiet_ke=thiet_ke, bai_hoc=bai_hoc,
+        cap_nhat=dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).strftime("%H:%M %d/%m/%Y"),
+        moi_nhat=dong[0]["ngay"].astimezone(dt.timezone(dt.timedelta(hours=7))).strftime("%d/%m/%Y") if dong else "—",
+    )
+
+
+def main():
+    mau = string.Template((GOC / "mau/trang.html").read_text())
+    mau_ds = string.Template((GOC / "mau/danh-sach.html").read_text())
+    RA.mkdir(exist_ok=True)
+    the = []
+    for f in sorted((GOC / "san-pham").glob("*.toml")):
+        cfg = tomllib.loads(f.read_text())
+        v = tao_san_pham(cfg)
+        out = RA / cfg["slug"]
+        out.mkdir(exist_ok=True)
+        (out / "index.html").write_text(mau.substitute(v))
+        the.append(f'<a class="sp" href="{cfg["slug"]}/"><b>{v["ten"]}</b><span>Phiên bản {v["phien_ban"]} · '
+                   f'thay đổi gần nhất {v["moi_nhat"]}</span></a>')
+        print(f"_site/{cfg['slug']}/index.html")
+    (RA / "index.html").write_text(mau_ds.substitute(
+        danh_sach="".join(the), cap_nhat=dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).strftime("%H:%M %d/%m/%Y")))
+    print("_site/index.html")
+    if CHUA_DICH:
+        print("CẢNH BÁO — từ chưa có trong mau/tu-dien.toml:", ", ".join(sorted(CHUA_DICH)))
+
+
+if __name__ == "__main__":
+    main()

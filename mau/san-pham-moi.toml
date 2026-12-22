@@ -1,0 +1,18 @@
+# MẪU cho sản phẩm mới: chép file này thành san-pham/<slug>.toml rồi sửa.
+# Bỏ hẳn mục [firmware] nếu sản phẩm không có firmware.
+ten = "Tên sản phẩm"
+slug = "ten-san-pham"            # trùng tên thư mục trong forma-designs/products/
+
+[thiet_ke]
+repo = "devmindtan/forma-designs"
+nhanh = "main"
+thu_muc = "products/ten-san-pham"
+
+[firmware]
+repo = "devmindtan/ten-san-pham-firmware"
+nhanh = "main"
+tai_lieu = [
+  { ten = "Mạch & nối dây", file = "docs/mach.md" },
+]
+so_do = ["docs/so-do-mach.svg"]
+# viec_cho = { file = "docs/mach.md", muc = "Tên mục liệt kê việc còn chờ" }
