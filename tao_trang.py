@@ -178,6 +178,9 @@ def tao_san_pham(cfg):
     doan = [p.strip() for p in re.split(r"\n\s*\n", readme) if p.strip()]
     mo_ta = next((p for p in doan if not p.startswith(("#", "-", "|", "```"))), "")
     tieu_de = re.sub(r"^#\s*", "", readme.splitlines()[0]) if readme else cfg["ten"]
+    tieu_de = re.sub(rf"^{re.escape(cfg['slug'])}\s*[—-]\s*", "", tieu_de)
+    tieu_de = tieu_de[:1].upper() + tieu_de[1:]
+    ngay_pb = re.sub(r"(\d{4})-(\d{2})-(\d{2})", r"\3/\2/\1", ngay_pb)
 
     # --- các bản phát hành ---
     rel = f"{goc}/releases"
@@ -236,8 +239,8 @@ def tao_san_pham(cfg):
         if g:
             glb = (f'<section id="mo-hinh"><h2>Mô hình 3D — {ban[0]}</h2><p class="nho">Kéo để xoay, cuộn để phóng to. '
                    f'<a href="{raw(tk["repo"], tk["nhanh"], g[0])}" download>Tải GLB</a></p>'
-                   f'<model-viewer src="{raw(tk["repo"], tk["nhanh"], g[0])}" camera-controls auto-rotate shadow-intensity="1" '
-                   f'exposure="1.1" alt="Mô hình 3D {e(cfg["ten"])}"></model-viewer></section>')
+                   f'<model-viewer src="{raw(tk["repo"], tk["nhanh"], g[0])}" camera-controls auto-rotate poster="{raw(tk["repo"], tk["nhanh"], anh[0]) if anh else ""}" shadow-intensity="1" '
+                   f'exposure="1.1" alt="Mô hình 3D {e(cfg["ten"])}"><div slot="progress-bar" class="tai">Đang tải mô hình 3D…</div></model-viewer></section>')
 
     # README thiết kế đầy đủ (bỏ dòng tiêu đề)
     thiet_ke = (f'<section id="thiet-ke"><h2>Tài liệu thiết kế</h2><p class="nho">Nguồn: '
