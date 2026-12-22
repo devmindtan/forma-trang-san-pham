@@ -35,6 +35,7 @@ def lay_repo(repo, nhanh):
         subprocess.run(["git", "clone", "-q", "--filter=blob:none", "--no-checkout",
                         f"https://github.com/{repo}.git", str(d)], check=True)
     git(d, "fetch", "-q", "origin", nhanh)
+    SHA[(repo, nhanh)] = git(d, "rev-parse", f"origin/{nhanh}").strip()
     return d
 
 
@@ -150,8 +151,11 @@ def gh(repo, nhanh, path, kieu="tree"):
     return f"https://github.com/{repo}/{kieu}/{nhanh}/{path}"
 
 
+SHA = {}   # (repo, nhánh) → commit lúc tạo trang: ảnh trỏ theo commit nên không bị cache ảnh cũ
+
+
 def raw(repo, nhanh, path):
-    return f"https://raw.githubusercontent.com/{repo}/{nhanh}/{path}"
+    return f"https://raw.githubusercontent.com/{repo}/{SHA.get((repo, nhanh), nhanh)}/{path}"
 
 
 def muc(text, ten):
@@ -271,13 +275,16 @@ def tao_san_pham(cfg):
         trang_thai = "".join(
             f'<li class="{"xong" if x.lower() == "x" else "chua"}">{"✓" if x.lower() == "x" else "○"} {e(t)}</li>'
             for x, t in re.findall(r"^- \[( |x|X)\] (.+)$", fw_readme, re.M))
-        tl = "".join(f'<a class="the" href="{gh(fw["repo"], fw["nhanh"], t["file"], "blob")}">{e(t["ten"])}</a>'
-                     for t in fw.get("tai_lieu", []))
+        tl = "".join(
+            f'<details class="pb tl-doc"{" open" if i == 0 else ""}><summary><b>{e(t["ten"])}</b></summary>'
+            f'<p class="nho">Nguồn: <a href="{gh(fw["repo"], fw["nhanh"], t["file"], "blob")}">{e(t["file"])}</a></p>'
+            f'<div class="md">{viet_hoa_html(md(re.sub(r"^#[^#].*\n", "", doc(fd, fw["nhanh"], t["file"]), count=1), fw["repo"], fw["nhanh"], t["file"].rsplit("/", 1)[0]), cfg["slug"])}</div></details>'
+            for i, t in enumerate(fw.get("tai_lieu", [])))
         sd = "".join(f'<a href="{gh(fw["repo"], fw["nhanh"], p, "blob")}"><img loading="lazy" src="{raw(fw["repo"], fw["nhanh"], p)}" '
                      f'alt="{e(p)}"></a>' for p in fw.get("so_do", []))
         fw_html = (f'<section id="firmware"><h2>Firmware &amp; mạch</h2>'
                    f'<p><a href="https://github.com/{fw["repo"]}">github.com/{e(fw["repo"])}</a></p>'
-                   f'<ul class="tt">{trang_thai}</ul><div class="the-hang">{tl}</div><div class="so-do">{sd}</div></section>')
+                   f'<ul class="tt">{trang_thai}</ul><div class="so-do">{sd}</div><h3>Tài liệu</h3>{tl}</section>')
         links_dau.append(("Firmware", f"https://github.com/{fw['repo']}"))
         if fw.get("viec_cho"):
             vc = fw["viec_cho"]
