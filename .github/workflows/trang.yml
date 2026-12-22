@@ -24,3 +24,15 @@ jobs:
     steps:
       - id: d
         uses: actions/deploy-pages@v4
+  vercel:
+    needs: build
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: github-pages }
+      - if: env.VERCEL_TOKEN != ''
+        run: |
+          mkdir site && tar -xf artifact.tar -C site
+          npx -y vercel@latest deploy site --prod --yes --token "$VERCEL_TOKEN" --name forma-trang-san-pham
