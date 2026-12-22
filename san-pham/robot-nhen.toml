@@ -14,6 +14,6 @@ tai_lieu = [
   { ten = "Giải thích mạch", file = "docs/giai-thich.md" },
   { ten = "Mạch & nối dây", file = "docs/mach.md" },
 ]
-so_do = ["docs/so-do-khoi.svg", "docs/so-do-mach.svg"]
+so_do = ["docs/so-do-khoi.svg", "docs/so-do-nguon.svg", "docs/so-do-mach.svg"]
 # Mục trong tài liệu liệt kê việc còn chờ (hiện ở đầu trang)
 viec_cho = { file = "docs/mach.md", muc = "Còn phải xác nhận với đồ thật" }
