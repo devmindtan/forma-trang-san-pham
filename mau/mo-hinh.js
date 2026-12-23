@@ -8,7 +8,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 const khung = document.getElementById("xem3d");
 const TEN = JSON.parse(document.getElementById("ten3d").textContent);
 const VO = ["than", "nap_vom"];                      // vỏ ngoài cho chế độ xuyên thấu
-const CHAN = { hong: ["ga_hong", "servo_dui"], dui: ["ma_dui", "dui", "servo_goi"], cang: ["ma_cang", "cang_chan", "dem_chan"] };
+const CHAN = { hong: ["ga_hong", "servo_dui", "coi_xoay"], dui: ["ma_dui", "dui", "servo_goi", "coi_dui", "kep_day_dui", "vit_m3_dui"], cang: ["ma_cang", "cang_chan", "dem_chan", "coi_goi", "vit_m3_goi"] };
 
 const canvas = khung.querySelector("canvas");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });

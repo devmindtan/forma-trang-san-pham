@@ -98,6 +98,7 @@ def ls_r(d, nhanh, path):
 
 TU_DIEN = tomllib.loads((GOC / "mau/tu-dien.toml").read_text())["cum"]
 CHUA_DICH = set()
+CHO_PHEP = []
 
 
 def viet_hoa_html(h, slug):
@@ -314,9 +315,16 @@ def tao_san_pham(cfg):
         tl = cac_tl(fw.get("tai_lieu", []))
         if fw.get("linh_kien"):
             t = fw["linh_kien"]
-            linh_kien = (f'<section id="linh-kien"><h2>Linh kiện cần mua</h2>'
-                         f'<p class="nho">Nguồn: <a href="{gh(fw["repo"], fw["nhanh"], t["file"], "blob")}">{e(t["file"])}</a></p>'
-                         f'<div class="md">{viet_hoa_html(md(re.sub(r"^#[^#].*\n", "", doc(fd, fw["nhanh"], t["file"]), count=1), fw["repo"], fw["nhanh"], t["file"].rsplit("/", 1)[0]), cfg["slug"])}</div></section>')
+            CHO_PHEP.append({"repo": fw["repo"], "nhanh": fw["nhanh"], "file": t["file"]})
+            bang = viet_hoa_html(md(re.sub(r"^#[^#].*\n", "", doc(fd, fw["nhanh"], t["file"]), count=1), fw["repo"], fw["nhanh"], t["file"].rsplit("/", 1)[0]), cfg["slug"])
+            bang = re.sub(r'<td>(\d+)</td>\s*<td style="text-align: center;">(✅|☐)</td>',
+                          lambda m: f'<td>{m.group(1)}</td><td class="o-tich"><input type="checkbox" class="tich" data-so="{m.group(1)}"'
+                                    f'{" checked" if m.group(2) == "✅" else ""} title="Bấm để đánh dấu đã có / chưa có"></td>', bang)
+            linh_kien = (f'<section id="linh-kien" data-repo="{e(fw["repo"])}" data-nhanh="{e(fw["nhanh"])}" data-file="{e(t["file"])}"><h2>Linh kiện cần mua</h2>'
+                         f'<p class="nho">Nguồn: <a href="{gh(fw["repo"], fw["nhanh"], t["file"], "blob")}">{e(t["file"])}</a>. '
+                         f'Bấm ô ở cột <b>Có</b> để đánh dấu (cần mật khẩu, ghi thẳng lên GitHub).</p>'
+                         f'<p class="tich-tt nho" aria-live="polite"></p>'
+                         f'<div class="md">{bang}</div></section>')
         if fw.get("ke_hoach"):
             ke_hoach = f'<section id="ke-hoach"><h2>Kế hoạch thực hiện</h2>{cac_tl(fw["ke_hoach"])}</section>'
         sd = "".join(f'<a href="{gh(fw["repo"], fw["nhanh"], p, "blob")}"><img loading="lazy" src="{raw(fw["repo"], fw["nhanh"], p)}" '
@@ -380,6 +388,9 @@ def main():
         danh_sach="".join(the), cap_nhat=dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).strftime("%H:%M %d/%m/%Y")))
     print("_site/index.html")
     shutil.copy(GOC / "mau/mo-hinh.js", RA / "mo-hinh.js")
+    (RA / "api").mkdir(exist_ok=True)
+    shutil.copy(GOC / "api/tich.js", RA / "api/tich.js")
+    (RA / "api/cho-phep.json").write_text(json.dumps(CHO_PHEP, ensure_ascii=False))
     if CHUA_DICH:
         print("CẢNH BÁO — từ chưa có trong mau/tu-dien.toml:", ", ".join(sorted(CHUA_DICH)))
 
