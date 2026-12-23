@@ -5,6 +5,7 @@
 Mỗi sản phẩm: một file san-pham/<slug>.toml (mẫu: mau/san-pham-moi.toml).
 Repo nguồn được clone (chỉ lịch sử, không tải file lớn) vào .nguon/ rồi đọc bằng git.
 """
+import json, shutil, struct
 import datetime as dt
 import html
 import pathlib
@@ -241,10 +242,38 @@ def tao_san_pham(cfg):
     if ban:
         g = [p for p, _ in ls_r(d, tk["nhanh"], f"{rel}/{ban[0]}/cad") if p.endswith(".glb")]
         if g:
-            glb = (f'<section id="mo-hinh"><h2>Mô hình 3D — {ban[0]}</h2><p class="nho">Kéo để xoay, cuộn để phóng to. '
-                   f'<a href="{raw(tk["repo"], tk["nhanh"], g[0])}" download>Tải GLB</a></p>'
-                   f'<model-viewer src="{raw(tk["repo"], tk["nhanh"], g[0])}" camera-controls auto-rotate poster="{raw(tk["repo"], tk["nhanh"], anh[0]) if anh else ""}" shadow-intensity="1" '
-                   f'exposure="1.1" alt="Mô hình 3D {e(cfg["ten"])}"><div slot="progress-bar" class="tai">Đang tải mô hình 3D…</div></model-viewer></section>')
+            url = raw(tk["repo"], tk["nhanh"], g[0])
+            ten3d = {}
+            try:
+                bt = subprocess.run(["git", "-C", str(d), "show", f"origin/{tk['nhanh']}:{g[0]}"], capture_output=True, check=True).stdout
+                n = struct.unpack("<I", bt[12:16])[0]
+                for nd in json.loads(bt[20:20 + n]).get("nodes", []):
+                    ten = nd.get("name", "")
+                    so = re.search(r"_(\d+)$", ten)
+                    goc_ten = re.sub(r"_\d+$", "", ten)
+                    ten3d[goc_ten] = ten_viet(goc_ten + ".glb", cfg["slug"])
+                    ten3d[ten] = ten3d[goc_ten] + (f" {so.group(1)}" if so else "")
+            except Exception as ex:
+                print("Không đọc được tên chi tiết trong GLB:", ex)
+            glb = (f'<section id="mo-hinh"><h2>Mô hình 3D — {ban[0]}</h2>'
+                   f'<p class="nho">Kéo chuột để xoay, cuộn để phóng to, chuột phải để dời. Bấm vào chi tiết để xem tên. '
+                   f'<a href="{url}" download>Tải GLB</a></p>'
+                   f'<script type="application/json" id="ten3d">{json.dumps(ten3d, ensure_ascii=False)}</script>'
+                   f'<div id="xem3d" data-src="{url}">'
+                   f'<div class="vung3d"><canvas></canvas><div class="tai">Đang tải mô hình 3D…</div>'
+                   f'<div class="tt3d">Bấm vào một chi tiết để xem tên.</div>'
+                   f'<div class="phim3d"><span>Điều khiển:</span>'
+                   f'<button type="button" data-phim="q" title="Q">◀ Q</button><button type="button" data-phim="w" title="W">▲ W</button>'
+                   f'<button type="button" data-phim="e" title="E">E ▶</button><button type="button" data-phim="a" title="A">⟲ A</button>'
+                   f'<button type="button" data-phim="s" title="S">▼ S</button><button type="button" data-phim="d" title="D">D ⟳</button></div></div>'
+                   f'<div class="bang3d">'
+                   f'<label class="hang"><input type="checkbox" id="che-do-di"> <b>Cho robot đi bằng phím</b></label>'
+                   f'<p class="nho">W/S tiến lùi, A/D xoay trái phải, Q/E đi ngang (hoặc phím mũi tên). Dáng đi trot mô phỏng gần đúng, không phải firmware thật.</p>'
+                   f'<label class="hang"><b>Tách rời</b> <input type="range" id="tach" min="0" max="100" value="0"></label>'
+                   f'<label class="hang"><input type="checkbox" id="xuyen"> Vỏ trong suốt (xem bên trong)</label>'
+                   f'<div class="nut3d"><button type="button" id="an-vo">Ẩn vỏ</button><button type="button" id="hien-het">Hiện tất cả</button></div>'
+                   f'<b>Chi tiết</b> <span class="nho">(bỏ chọn để ẩn, rê chuột để tô sáng)</span><div id="ds-phan"></div>'
+                   f'</div></div></section>')
 
     # README thiết kế đầy đủ (bỏ dòng tiêu đề)
     thiet_ke = (f'<section id="thiet-ke"><h2>Tài liệu thiết kế</h2><p class="nho">Nguồn: '
@@ -349,6 +378,7 @@ def main():
     (RA / "index.html").write_text(mau_ds.substitute(
         danh_sach="".join(the), cap_nhat=dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).strftime("%H:%M %d/%m/%Y")))
     print("_site/index.html")
+    shutil.copy(GOC / "mau/mo-hinh.js", RA / "mo-hinh.js")
     if CHUA_DICH:
         print("CẢNH BÁO — từ chưa có trong mau/tu-dien.toml:", ", ".join(sorted(CHUA_DICH)))
 
