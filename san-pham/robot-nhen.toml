@@ -10,10 +10,16 @@ thu_muc = "products/robot-nhen"
 [firmware]
 repo = "devmindtan/robot-nhen-firmware"
 nhanh = "main"
+# Tab "Linh kiện"
+linh_kien = { ten = "Linh kiện cần mua", file = "docs/linh-kien.md" }
+# Tab "Mạch & firmware"
 tai_lieu = [
-  { ten = "Linh kiện cần mua", file = "docs/linh-kien.md" },
   { ten = "Giải thích mạch", file = "docs/giai-thich.md" },
   { ten = "Mạch & nối dây", file = "docs/mach.md" },
+]
+# Tab "Kế hoạch"
+ke_hoach = [
+  { ten = "Các giai đoạn", file = "docs/ke-hoach.md" },
   { ten = "Huấn luyện tăng cường (RL)", file = "docs/huan-luyen.md" },
 ]
 so_do = ["docs/so-do-khoi.svg", "docs/so-do-nguon.svg", "docs/so-do-mach.svg"]

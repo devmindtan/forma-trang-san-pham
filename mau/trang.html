@@ -28,6 +28,10 @@ nav .wrap { display:flex; gap:4px; overflow-x:auto; }
 nav a { flex:none; padding:12px 14px; border-bottom:3px solid transparent; }
 nav a.on { color:var(--txt); font-weight:700; border-bottom-color:var(--xanh); }
 main section { border-bottom:0; } main section.an { display:none; }
+.tab-con { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 16px; }
+.tab-con button { font:inherit; padding:7px 14px; border:1px solid var(--vien); border-radius:999px; background:transparent; color:var(--dim); cursor:pointer; display:inline-flex; gap:6px; align-items:center; }
+.tab-con button.on { background:var(--xanh); border-color:var(--xanh); color:#fff; font-weight:600; }
+.tab-con svg { width:16px; height:16px; } .con.an { display:none; }
 section { padding:26px 0 8px; border-bottom:1px solid var(--vien); }
 h2 { font-size:20px; margin:0 0 12px; }
 a { color:var(--xanh); }
@@ -87,7 +91,7 @@ ul.files a svg.lucide { color:var(--dim); width:14px; height:14px; }
   <div>$links</div>
 </div></header>
 <nav><div class="wrap" id="tabs">
-  <a href="#tong-quan">Tổng quan</a><a href="#thay-doi">Thay đổi</a><a href="#mo-hinh">Mô hình 3D</a><a href="#thiet-ke">Tài liệu thiết kế</a><a href="#phien-ban">Phiên bản</a><a href="#firmware">Firmware &amp; mạch</a><a href="#bai-hoc">Bản vá</a>
+  <a href="#tong-quan">Tổng quan</a><a href="#mo-hinh">Mô hình 3D</a><a href="#thiet-ke">Tài liệu thiết kế</a><a href="#linh-kien">Linh kiện</a><a href="#firmware">Mạch &amp; firmware</a><a href="#ke-hoach">Kế hoạch</a><a href="#phien-ban">Phiên bản</a>
 </div></nav>
 <main class="wrap">
   <section id="tong-quan">
@@ -95,28 +99,38 @@ ul.files a svg.lucide { color:var(--dim); width:14px; height:14px; }
     <div class="anh">$anh</div>
   </section>
   $viec_cho
-  <section id="thay-doi">
-    <h2>Thay đổi gần đây</h2>
-    <p class="nho">Gộp từ repo thiết kế và repo firmware, $so_ngay ngày gần nhất. Bấm một dòng để xem chi tiết thay đổi.</p>
-    <ul class="tl">$dong_thoi_gian</ul>
-  </section>
   $mo_hinh
   $thiet_ke
-  <section id="phien-ban">
-    <h2>Phiên bản thiết kế</h2>
-    $phien_ban_html
-  </section>
+  $linh_kien
   $firmware
-  $bai_hoc
+  $ke_hoach
+  <section id="phien-ban">
+    <div class="tab-con"><button data-con="pb-ban">Phiên bản thiết kế</button><button data-con="thay-doi">Thay đổi</button><button data-con="bai-hoc">Bản vá</button></div>
+    <div id="pb-ban" class="con">$phien_ban_html</div>
+    <div id="thay-doi" class="con">
+      <p class="nho">Gộp từ repo thiết kế và repo firmware, $so_ngay ngày gần nhất. Bấm một dòng để xem chi tiết thay đổi.</p>
+      <ul class="tl">$dong_thoi_gian</ul>
+    </div>
+    $bai_hoc
+  </section>
 </main>
 <footer class="wrap">Trang tự tạo từ GitHub, cập nhật lúc $cap_nhat (giờ Việt Nam). Mẫu trang: forma-trang-san-pham.</footer>
 <script>
 {
   const nhom = { "tong-quan": ["tong-quan", "cho"] };
+  const nutCon = [...document.querySelectorAll(".tab-con button")];
+  const chonCon = (c) => {
+    nutCon.forEach(b => b.classList.toggle("on", b.dataset.con === c));
+    document.querySelectorAll("#phien-ban > .con").forEach(d => d.classList.toggle("an", d.id !== c));
+  };
+  nutCon.forEach(b => b.addEventListener("click", () => { chonCon(b.dataset.con); history.replaceState(null, "", "#" + b.dataset.con); }));
+  chonCon("pb-ban");
   const tabs = [...document.querySelectorAll("#tabs a")];
   tabs.forEach(a => { if (!document.getElementById(a.hash.slice(1))) a.remove(); });
   const hien = (dau) => {
     let id = location.hash.slice(1);
+    const conId = { "thay-doi": 1, "bai-hoc": 1, "pb-ban": 1 }[id] ? id : null;
+    if (conId) { id = "phien-ban"; chonCon(conId); }
     if (!tabs.some(a => a.hash === "#" + id && a.isConnected)) id = "tong-quan";
     const cho = nhom[id] || [id];
     document.querySelectorAll("main > section").forEach(s => s.classList.toggle("an", !cho.includes(s.id)));
@@ -140,7 +154,9 @@ ul.files a svg.lucide { color:var(--dim); width:14px; height:14px; }
     dau ? el.prepend(i) : el.append(i);
   };
   const muc = { "tong-quan": "layout-dashboard", "cho": "list-todo", "thay-doi": "history", "mo-hinh": "box",
-    "thiet-ke": "ruler", "phien-ban": "tags", "firmware": "cpu", "bai-hoc": "wrench" };
+    "thiet-ke": "ruler", "phien-ban": "tags", "firmware": "cpu", "linh-kien": "shopping-cart", "ke-hoach": "map" };
+  const conIc = { "pb-ban": "tags", "thay-doi": "history", "bai-hoc": "wrench" };
+  for (const [c, ic] of Object.entries(conIc)) icon(document.querySelector(`.tab-con button[data-con="$${c}"]`), ic);
   for (const [id, ic] of Object.entries(muc)) {
     icon(document.querySelector(`#tabs a[href="#$${id}"]`), ic);
     icon(document.querySelector(`#$${id} > h2`), ic);
@@ -148,7 +164,7 @@ ul.files a svg.lucide { color:var(--dim); width:14px; height:14px; }
   const theoChu = [[/^Thiết kế 3D/, "box"], [/^File in/, "printer"], [/^Firmware/, "github"], [/^CAD/, "box"],
     [/^Ảnh/, "image"], [/^README/, "file-text"], [/^Phiên bản/, "tag"], [/^Ngày/, "calendar"], [/^Trạng thái/, "circle-dot"],
     [/^Số bản/, "layers"], [/^Thay đổi gần nhất/, "clock"], [/^Xem thêm/, "chevrons-down"], [/^Tất cả file/, "folder-open"],
-    [/^Tài liệu/, "book-open"], [/^Giải thích/, "book-open"], [/^Mạch/, "circuit-board"], [/^Huấn luyện/, "brain"], [/^Linh kiện/, "shopping-cart"], [/^Bản vá/, "wrench"], [/^← /, null]];
+    [/^Tài liệu/, "book-open"], [/^Giải thích/, "book-open"], [/^Mạch/, "circuit-board"], [/^Huấn luyện/, "brain"], [/^Kế hoạch/, "map"], [/^Linh kiện/, "shopping-cart"], [/^Bản vá/, "wrench"], [/^← /, null]];
   document.querySelectorAll(".nut, .links a, .tom div, details.them summary, details.con summary, .tl-doc summary b, h3, .ve a").forEach(el => {
     const t = el.textContent.trim();
     const h = theoChu.find(([r]) => r.test(t));

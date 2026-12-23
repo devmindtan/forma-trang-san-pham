@@ -256,9 +256,9 @@ def tao_san_pham(cfg):
     cac_bh = [k for k in re.split(r"^## ", bh, flags=re.M)[1:] if cfg["slug"] in k.split("\n", 1)[0]]
     bai_hoc = ""
     if cac_bh:
-        bai_hoc = ('<section id="bai-hoc"><h2>Bản vá</h2>' + "".join(
+        bai_hoc = ('<div id="bai-hoc" class="con">' + "".join(
             f'<details class="pb"><summary><b>Bản vá {e(ten_ban_va(k.split(chr(10), 1)[0], cfg["slug"]))}</b></summary>'
-            f'<div class="md">{md(k.split(chr(10), 1)[1] if chr(10) in k else "")}</div></details>' for k in cac_bh) + "</section>")
+            f'<div class="md">{md(k.split(chr(10), 1)[1] if chr(10) in k else "")}</div></details>' for k in cac_bh) + "</div>")
 
     dong = commits(d, tk["nhanh"], tk["repo"], goc, "Thiết kế")
     links_dau = [("Thiết kế 3D", gh(tk["repo"], tk["nhanh"], goc))]
@@ -266,7 +266,7 @@ def tao_san_pham(cfg):
         links_dau.append((f"File in {ban[0]}", gh(tk["repo"], tk["nhanh"], f"{rel}/{ban[0]}/print")))
 
     # --- firmware ---
-    fw_html, viec_cho = "", ""
+    fw_html, viec_cho, linh_kien, ke_hoach = "", "", "", ""
     fw = cfg.get("firmware")
     if fw:
         fd = lay_repo(fw["repo"], fw["nhanh"])
@@ -275,14 +275,23 @@ def tao_san_pham(cfg):
         trang_thai = "".join(
             f'<li class="{"xong" if x.lower() == "x" else "chua"}">{"✓" if x.lower() == "x" else "○"} {e(t)}</li>'
             for x, t in re.findall(r"^- \[( |x|X)\] (.+)$", fw_readme, re.M))
-        tl = "".join(
-            f'<details class="pb tl-doc"{" open" if i == 0 else ""}><summary><b>{e(t["ten"])}</b></summary>'
-            f'<p class="nho">Nguồn: <a href="{gh(fw["repo"], fw["nhanh"], t["file"], "blob")}">{e(t["file"])}</a></p>'
-            f'<div class="md">{viet_hoa_html(md(re.sub(r"^#[^#].*\n", "", doc(fd, fw["nhanh"], t["file"]), count=1), fw["repo"], fw["nhanh"], t["file"].rsplit("/", 1)[0]), cfg["slug"])}</div></details>'
-            for i, t in enumerate(fw.get("tai_lieu", [])))
+        def cac_tl(ds, mo_dau=True):
+            return "".join(
+                f'<details class="pb tl-doc"{" open" if i == 0 and mo_dau else ""}><summary><b>{e(t["ten"])}</b></summary>'
+                f'<p class="nho">Nguồn: <a href="{gh(fw["repo"], fw["nhanh"], t["file"], "blob")}">{e(t["file"])}</a></p>'
+                f'<div class="md">{viet_hoa_html(md(re.sub(r"^#[^#].*\n", "", doc(fd, fw["nhanh"], t["file"]), count=1), fw["repo"], fw["nhanh"], t["file"].rsplit("/", 1)[0]), cfg["slug"])}</div></details>'
+                for i, t in enumerate(ds))
+        tl = cac_tl(fw.get("tai_lieu", []))
+        if fw.get("linh_kien"):
+            t = fw["linh_kien"]
+            linh_kien = (f'<section id="linh-kien"><h2>Linh kiện cần mua</h2>'
+                         f'<p class="nho">Nguồn: <a href="{gh(fw["repo"], fw["nhanh"], t["file"], "blob")}">{e(t["file"])}</a></p>'
+                         f'<div class="md">{viet_hoa_html(md(re.sub(r"^#[^#].*\n", "", doc(fd, fw["nhanh"], t["file"]), count=1), fw["repo"], fw["nhanh"], t["file"].rsplit("/", 1)[0]), cfg["slug"])}</div></section>')
+        if fw.get("ke_hoach"):
+            ke_hoach = f'<section id="ke-hoach"><h2>Kế hoạch thực hiện</h2>{cac_tl(fw["ke_hoach"])}</section>'
         sd = "".join(f'<a href="{gh(fw["repo"], fw["nhanh"], p, "blob")}"><img loading="lazy" src="{raw(fw["repo"], fw["nhanh"], p)}" '
                      f'alt="{e(p)}"></a>' for p in fw.get("so_do", []))
-        fw_html = (f'<section id="firmware"><h2>Firmware &amp; mạch</h2>'
+        fw_html = (f'<section id="firmware"><h2>Mạch &amp; firmware</h2>'
                    f'<p><a href="https://github.com/{fw["repo"]}">github.com/{e(fw["repo"])}</a></p>'
                    f'<ul class="tt">{trang_thai}</ul><div class="so-do">{sd}</div><h3>Tài liệu</h3>{tl}</section>')
         links_dau.append(("Firmware", f"https://github.com/{fw['repo']}"))
@@ -316,7 +325,8 @@ def tao_san_pham(cfg):
         links="".join(f'<a class="nut" href="{u}">{e(t)}</a>' for t, u in links_dau),
         anh=anh_html, viec_cho=viec_cho, dong_thoi_gian="".join(tl_html) + ("</ul></details><ul>" if len(dong) > 15 else "") or "<li>Chưa có thay đổi.</li>",
         so_ngay=SO_NGAY, phien_ban_html="".join(pb_html), firmware=fw_html,
-        mo_hinh=glb, thiet_ke=thiet_ke, bai_hoc=bai_hoc,
+        mo_hinh=glb, thiet_ke=thiet_ke, bai_hoc=bai_hoc or '<div id="bai-hoc" class="con"><p>Chưa có bản vá.</p></div>',
+        linh_kien=linh_kien, ke_hoach=ke_hoach,
         cap_nhat=dt.datetime.now(dt.timezone(dt.timedelta(hours=7))).strftime("%H:%M %d/%m/%Y"),
         moi_nhat=dong[0]["ngay"].astimezone(dt.timezone(dt.timedelta(hours=7))).strftime("%d/%m/%Y") if dong else "—",
     )
