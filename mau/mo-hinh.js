@@ -155,12 +155,17 @@ function batTatDi(bat) {
   else { goc.position.set(0, 0, 0); goc.rotation.set(0, 0, 0); chan.forEach((c) => { c.khopHong.rotation.set(0, 0, 0); c.khopDui.quaternion.identity(); c.khopGoi.quaternion.identity(); }); }
 }
 nutDi.onchange = () => batTatDi(nutDi.checked);
+document.getElementById("ve-cho").onclick = () => { const di = dangDi; batTatDi(false); ctl.target.copy(tamMoHinh); cam.position.set(260, 220, 300); if (di) batTatDi(true); };
 canvas.tabIndex = 0;
 const PHIM = ["w", "a", "s", "d", "q", "e", "arrowup", "arrowdown", "arrowleft", "arrowright", " "];
 addEventListener("keydown", (e) => {
-  if (!dangDi || !PHIM.includes(e.key.toLowerCase()) || /^(text|search|number)$/.test(document.activeElement.type)) return;
+  if (!PHIM.includes(e.key.toLowerCase()) || /^(text|search|number)$/.test(document.activeElement.type)) return;
+  if (!dangDi) { if (!chuotTrong || khung.offsetParent === null) return; batTatDi(true); }
   e.preventDefault(); phim[e.key.toLowerCase()] = true;
 });
+let chuotTrong = false;
+khung.addEventListener("pointerenter", () => (chuotTrong = true));
+khung.addEventListener("pointerleave", () => (chuotTrong = false));
 addEventListener("keyup", (e) => (phim[e.key.toLowerCase()] = false));
 khung.querySelectorAll("[data-phim]").forEach((b) => {
   const k = b.dataset.phim;
@@ -197,9 +202,12 @@ function capNhatDi(dt) {
     tr.setFromAxisAngle(c.truc, -nang * GAP);
     c.khopGoi.quaternion.copy(tr);
   });
-  if (dangDi) { // camera bám theo
-    const lech = goc.position.clone().add(tamMoHinh).sub(ctl.target);
-    ctl.target.add(lech); cam.position.add(lech);
+  if (dangDi) { // camera đứng yên, chỉ quay nhìn theo; robot đi xa quá 250 mm thì camera mới đi theo phần vượt
+    const tamRobot = goc.position.clone().add(tamMoHinh);
+    ctl.target.lerp(tamRobot, 1 - Math.exp(-dt * 3));
+    const xa = new THREE.Vector3(tamRobot.x - cam.position.x, 0, tamRobot.z - cam.position.z);
+    const d = xa.length();
+    if (d > 450) cam.position.addScaledVector(xa.normalize(), d - 450);
   }
 }
 
